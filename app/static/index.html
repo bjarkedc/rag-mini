@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG Mini — Chat</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0a0e17;
+    --surface: #111827;
+    --surface2: #1a2233;
+    --border: #1e293b;
+    --text: #e2e8f0;
+    --text-dim: #64748b;
+    --accent: #8b5cf6;
+    --accent-dim: rgba(139,92,246,0.15);
+    --green: #10b981;
+    --yellow: #f59e0b;
+    --red: #f43f5e;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', system-ui, sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Header */
+  header {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  header .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px rgba(139,92,246,0.4);
+  }
+  header h1 {
+    font-size: 16px; font-weight: 600; letter-spacing: -0.01em;
+  }
+  header .tag {
+    font-family: var(--mono); font-size: 11px; color: var(--text-dim);
+    background: var(--surface2); padding: 3px 10px; border-radius: 4px;
+  }
+  .clear-btn {
+    margin-left: auto;
+    font-family: var(--mono); font-size: 11px;
+    color: var(--text-dim); background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 5px 12px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .clear-btn:hover { color: var(--red); border-color: var(--red); }
+
+  /* Layout */
+  .layout {
+    display: flex; flex: 1; overflow: hidden;
+  }
+
+  /* Chat panel */
+  .chat-panel {
+    flex: 1; display: flex; flex-direction: column; min-width: 0;
+  }
+  .messages {
+    flex: 1; overflow-y: auto; padding: 24px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .msg {
+    max-width: 85%; padding: 14px 18px;
+    border-radius: 12px; line-height: 1.6; font-size: 14px;
+    white-space: pre-wrap; word-wrap: break-word;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--accent-dim);
+    border: 1px solid rgba(139,92,246,0.25);
+    color: #c4b5fd;
+  }
+  .msg.assistant {
+    align-self: flex-start;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .msg.error {
+    align-self: flex-start;
+    background: rgba(244,63,94,0.1);
+    border: 1px solid rgba(244,63,94,0.25);
+    color: #fca5a5;
+  }
+  .msg .citations {
+    margin-top: 12px; padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .msg .citation {
+    font-family: var(--mono); font-size: 11px; color: var(--text-dim);
+    margin-top: 4px; padding: 4px 8px;
+    background: rgba(255,255,255,0.03); border-radius: 4px;
+  }
+  .msg .citation .title { color: var(--green); font-weight: 500; }
+  .msg .confidence {
+    font-family: var(--mono); font-size: 11px;
+    margin-top: 8px; color: var(--text-dim);
+  }
+  .msg .confidence .val { font-weight: 600; }
+  .msg .confidence .high { color: var(--green); }
+  .msg .confidence .mid { color: var(--yellow); }
+  .msg .confidence .low { color: var(--red); }
+
+  .typing {
+    align-self: flex-start;
+    padding: 14px 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    font-size: 14px; color: var(--text-dim);
+  }
+  .typing::after {
+    content: '...';
+    animation: dots 1.2s infinite;
+  }
+  @keyframes dots {
+    0%, 20% { content: '.'; }
+    40% { content: '..'; }
+    60%, 100% { content: '...'; }
+  }
+
+  /* Input */
+  .input-bar {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    display: flex; gap: 10px; flex-shrink: 0;
+  }
+  .input-bar input {
+    flex: 1; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 16px;
+    color: var(--text); font-family: var(--sans); font-size: 14px;
+    outline: none; transition: border-color 0.15s;
+  }
+  .input-bar input:focus { border-color: var(--accent); }
+  .input-bar input::placeholder { color: var(--text-dim); }
+  .input-bar button {
+    background: var(--accent); border: none; border-radius: 8px;
+    padding: 12px 24px; color: white; font-family: var(--sans);
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .input-bar button:hover { opacity: 0.85; }
+  .input-bar button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Debug panel */
+  .debug-panel {
+    width: 340px; border-left: 1px solid var(--border);
+    background: var(--surface);
+    overflow-y: auto; flex-shrink: 0;
+    font-family: var(--mono); font-size: 11.5px;
+  }
+  .debug-header {
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    font-weight: 600; font-size: 12px; letter-spacing: 0.06em;
+    color: var(--text-dim);
+  }
+  .debug-content { padding: 16px; }
+  .debug-section {
+    margin-bottom: 18px;
+  }
+  .debug-section .label {
+    font-size: 10px; font-weight: 600; letter-spacing: 0.08em;
+    color: var(--accent); margin-bottom: 8px;
+  }
+  .debug-row {
+    display: flex; justify-content: space-between;
+    padding: 3px 0; color: var(--text-dim);
+  }
+  .debug-row .val { color: var(--text); font-weight: 500; }
+  .debug-empty {
+    color: var(--text-dim); font-style: italic;
+    padding: 40px 16px; text-align: center; line-height: 1.6;
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .debug-panel { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="dot"></div>
+  <h1>RAG Mini</h1>
+  <span class="tag">PydanticAI + pgvector + Claude + Voyage</span>
+  <button class="clear-btn" onclick="clearChat()">Clear chat</button>
+</header>
+
+<div class="layout">
+  <div class="chat-panel">
+    <div class="messages" id="messages">
+      <div class="msg assistant">
+        Hi! I'm the Northstar Culinary Technologies assistant. I can answer questions about our products, company, leadership, AI policies, and more. Everything I say is grounded in our knowledge base.
+
+Try asking things like:
+• "What products does Northstar make?"
+• "Tell me about the Aegis Cooktop"
+• "What is your AI and data policy?"
+• "Who leads the company?"</div>
+    </div>
+    <div class="input-bar">
+      <input type="text" id="input" placeholder="Ask a question about Northstar Culinary Technologies..." autofocus
+             onkeydown="if(event.key==='Enter')sendMessage()" />
+      <button id="send-btn" onclick="sendMessage()">Send</button>
+    </div>
+  </div>
+
+  <div class="debug-panel">
+    <div class="debug-header">DEBUG PANEL</div>
+    <div id="debug-content" class="debug-content">
+      <div class="debug-empty">
+        Send a message to see request details, token usage, timing, and retrieval scores here.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let sessionId = sessionStorage.getItem('sessionId');
+
+async function sendMessage() {
+  const input = document.getElementById('input');
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  input.value = '';
+  document.getElementById('send-btn').disabled = true;
+
+  addMessage('user', msg);
+
+  // Show typing indicator
+  const typing = document.createElement('div');
+  typing.className = 'typing';
+  typing.textContent = 'Searching knowledge base';
+  document.getElementById('messages').appendChild(typing);
+  scrollToBottom();
+
+  try {
+    const t0 = performance.now();
+    const resp = await fetch('/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg, session_id: sessionId }),
+    });
+    const data = await resp.json();
+    const clientTime = ((performance.now() - t0) / 1000).toFixed(2);
+
+    typing.remove();
+
+    // Store session ID from backend
+    if (data.session_id) {
+      sessionId = data.session_id;
+      sessionStorage.setItem('sessionId', sessionId);
+    }
+
+    addAssistantMessage(data);
+    updateDebug(data, clientTime);
+
+  } catch (err) {
+    typing.remove();
+    addMessage('error', `Error: ${err.message}`);
+  }
+
+  document.getElementById('send-btn').disabled = false;
+  document.getElementById('input').focus();
+}
+
+function addMessage(role, text) {
+  const el = document.createElement('div');
+  el.className = `msg ${role}`;
+  el.textContent = text;
+  document.getElementById('messages').appendChild(el);
+  scrollToBottom();
+}
+
+function addAssistantMessage(data) {
+  const el = document.createElement('div');
+  el.className = 'msg assistant';
+
+  let html = escapeHtml(data.answer);
+
+  // Confidence
+  const conf = data.confidence;
+  const confClass = conf >= 0.7 ? 'high' : conf >= 0.4 ? 'mid' : 'low';
+  html += `<div class="confidence">Confidence: <span class="val ${confClass}">${(conf * 100).toFixed(0)}%</span></div>`;
+
+  // Citations
+  if (data.citations && data.citations.length > 0) {
+    html += '<div class="citations">';
+    data.citations.forEach(c => {
+      html += `<div class="citation"><span class="title">${escapeHtml(c.title)}</span> — ${escapeHtml(c.snippet)}</div>`;
+    });
+    html += '</div>';
+  }
+
+  el.innerHTML = html;
+  document.getElementById('messages').appendChild(el);
+  scrollToBottom();
+}
+
+function updateDebug(data, clientTime) {
+  const d = data.debug || {};
+  const usage = d.usage || {};
+
+  let html = '';
+
+  // Timing
+  html += `<div class="debug-section">
+    <div class="label">TIMING</div>
+    <div class="debug-row"><span>Server</span><span class="val">${d.elapsed_seconds || '?'}s</span></div>
+    <div class="debug-row"><span>Client (incl. network)</span><span class="val">${clientTime}s</span></div>
+  </div>`;
+
+  // Model
+  html += `<div class="debug-section">
+    <div class="label">MODEL</div>
+    <div class="debug-row"><span>LLM</span><span class="val">${d.model || '?'}</span></div>
+    <div class="debug-row"><span>Request ID</span><span class="val">${d.request_id || '?'}</span></div>
+  </div>`;
+
+  // Tokens
+  html += `<div class="debug-section">
+    <div class="label">TOKEN USAGE</div>
+    <div class="debug-row"><span>Input tokens</span><span class="val">${(usage.input_tokens || 0).toLocaleString()}</span></div>
+    <div class="debug-row"><span>Output tokens</span><span class="val">${(usage.output_tokens || 0).toLocaleString()}</span></div>
+    <div class="debug-row"><span>Total</span><span class="val">${(usage.total_tokens || 0).toLocaleString()}</span></div>
+  </div>`;
+
+  // Citations
+  if (data.citations && data.citations.length > 0) {
+    html += `<div class="debug-section">
+      <div class="label">CITATIONS (${data.citations.length})</div>`;
+    data.citations.forEach(c => {
+      html += `<div style="margin-bottom:8px;padding:8px;background:rgba(255,255,255,0.02);border-radius:4px;">
+        <div style="color:var(--green);font-weight:500;margin-bottom:2px;">${escapeHtml(c.title)}</div>
+        <div style="color:var(--text-dim);font-size:10.5px;">${escapeHtml(c.snippet)}</div>
+      </div>`;
+    });
+    html += '</div>';
+  }
+
+  // Confidence
+  const conf = data.confidence;
+  const confColor = conf >= 0.7 ? 'var(--green)' : conf >= 0.4 ? 'var(--yellow)' : 'var(--red)';
+  html += `<div class="debug-section">
+    <div class="label">CONFIDENCE</div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div style="flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden;">
+        <div style="width:${conf*100}%;height:100%;background:${confColor};border-radius:3px;"></div>
+      </div>
+      <span class="val" style="color:${confColor}">${(conf*100).toFixed(0)}%</span>
+    </div>
+  </div>`;
+
+  document.getElementById('debug-content').innerHTML = html;
+}
+
+function clearChat() {
+  sessionId = null;
+  sessionStorage.removeItem('sessionId');
+  const msgs = document.getElementById('messages');
+  msgs.innerHTML = '';
+  addMessage('assistant', 'Chat cleared. Ask me anything about Northstar Culinary Technologies!');
+  document.getElementById('debug-content').innerHTML =
+    '<div class="debug-empty">Send a message to see debug info.</div>';
+}
+
+function scrollToBottom() {
+  const el = document.getElementById('messages');
+  el.scrollTop = el.scrollHeight;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+</script>
+
+</body>
+</html>

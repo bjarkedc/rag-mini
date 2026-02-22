@@ -1,0 +1,47 @@
+# Environment & secrets
+.env
+.env.*
+*.env
+
+# Dependencies
+node_modules/
+vendor/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# Build outputs
+dist/
+build/
+out/
+.next/
+target/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/
+
+# IDE / editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Testing & coverage
+coverage/
+.coverage
+.pytest_cache/
+
+# Misc
+*.zip
+*.tar.gz
